@@ -101,3 +101,9 @@ npm run lint
 3. In **Environment Variables**, add `AUTH_SECRET`, `AUTH_GITHUB_ID`, `AUTH_GITHUB_SECRET`, `GEMINI_API_KEY`, `GEMINI_MODEL` (`gemini-3.8-flash`), and `MAX_FILE_SIZE_BYTES` (`100000`).
 4. Click **Deploy**.
 5. Once Vercel gives you your live URL (for example `https://codesage-abc.vercel.app`), update your GitHub OAuth App's **Homepage URL** and **Authorization callback URL** (`https://YOUR-VERCEL-URL/api/auth/callback/github`) — or create a dedicated production GitHub OAuth App for Vercel.
+
+---
+
+## License
+
+This project is licensed under the [MIT License](./LICENSE).
