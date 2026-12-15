@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertCircle,
   ArrowUp,
@@ -65,6 +65,9 @@ export function Workspace() {
   const [activeAiTab, setActiveAiTab] = useState<AiTab>("review");
   const [mobilePane, setMobilePane] = useState<MobilePane>("explorer");
 
+  const reviewAbortRef = useRef<AbortController | null>(null);
+  const docsAbortRef = useRef<AbortController | null>(null);
+
   const fetchRepos = useCallback(async () => {
     setReposLoading(true);
     setReposError(null);
@@ -88,12 +91,25 @@ export function Workspace() {
     fetchRepos();
   }, [fetchRepos]);
 
-  const resetAiOutputs = () => {
+  const resetAiOutputs = useCallback(() => {
+    reviewAbortRef.current?.abort();
+    reviewAbortRef.current = null;
+    docsAbortRef.current?.abort();
+    docsAbortRef.current = null;
     setReview(null);
+    setReviewLoading(false);
     setReviewError(null);
     setDocs(null);
+    setDocsLoading(false);
     setDocsError(null);
-  };
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      reviewAbortRef.current?.abort();
+      docsAbortRef.current?.abort();
+    };
+  }, []);
 
   const loadDirectory = useCallback(async (repo: RepoSummary, path: string) => {
     setTreeLoading(true);
@@ -148,10 +164,14 @@ export function Workspace() {
     } finally {
       setFileLoading(false);
     }
-  }, []);
+  }, [resetAiOutputs]);
 
   const handleRunReview = async () => {
     if (!selectedFile || !selectedFile.content || !selectedRepo) return;
+    reviewAbortRef.current?.abort();
+    const controller = new AbortController();
+    reviewAbortRef.current = controller;
+
     setActiveAiTab("review");
     setMobilePane("inspector");
     setReviewLoading(true);
@@ -160,6 +180,7 @@ export function Workspace() {
       const res = await fetch("/api/review", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
+        signal: controller.signal,
         body: JSON.stringify({
           filePath: selectedFile.path,
           repoFullName: selectedRepo.fullName,
@@ -170,18 +191,28 @@ export function Workspace() {
       if (!res.ok) {
         throw new Error(data.error || "Code review request failed.");
       }
-      setReview(data as CodeReviewResult);
+      if (!controller.signal.aborted) {
+        setReview(data as CodeReviewResult);
+      }
     } catch (err) {
+      if (controller.signal.aborted) return;
       setReviewError(
         err instanceof Error ? err.message : "Code review request failed."
       );
     } finally {
-      setReviewLoading(false);
+      if (reviewAbortRef.current === controller) {
+        reviewAbortRef.current = null;
+        setReviewLoading(false);
+      }
     }
   };
 
   const handleGenerateDocs = async () => {
     if (!selectedFile || !selectedFile.content || !selectedRepo) return;
+    docsAbortRef.current?.abort();
+    const controller = new AbortController();
+    docsAbortRef.current = controller;
+
     setActiveAiTab("docs");
     setMobilePane("inspector");
     setDocsLoading(true);
@@ -190,6 +221,7 @@ export function Workspace() {
       const res = await fetch("/api/docs", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
+        signal: controller.signal,
         body: JSON.stringify({
           filePath: selectedFile.path,
           repoFullName: selectedRepo.fullName,
@@ -200,13 +232,19 @@ export function Workspace() {
       if (!res.ok) {
         throw new Error(data.error || "Documentation generation failed.");
       }
-      setDocs(data as DocsResult);
+      if (!controller.signal.aborted) {
+        setDocs(data as DocsResult);
+      }
     } catch (err) {
+      if (controller.signal.aborted) return;
       setDocsError(
         err instanceof Error ? err.message : "Documentation generation failed."
       );
     } finally {
-      setDocsLoading(false);
+      if (docsAbortRef.current === controller) {
+        docsAbortRef.current = null;
+        setDocsLoading(false);
+      }
     }
   };
 
