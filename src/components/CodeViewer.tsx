@@ -134,8 +134,6 @@ export function CodeViewer({
     );
   }
 
-  lineRefs.current.clear();
-
   return (
     <div className="flex min-h-0 flex-1 flex-col bg-canvas">
       {/* Sub-bar with language, line count, active line highlight badge, and copy */}
@@ -207,6 +205,7 @@ export function CodeViewer({
                   key={lineNumber}
                   ref={(el) => {
                     if (el) lineRefs.current.set(lineNumber, el);
+                    else lineRefs.current.delete(lineNumber);
                   }}
                   className={
                     isHighlighted

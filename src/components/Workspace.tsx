@@ -88,8 +88,33 @@ export function Workspace() {
   }, []);
 
   useEffect(() => {
-    fetchRepos();
-  }, [fetchRepos]);
+    let cancelled = false;
+    fetch("/api/repos")
+      .then(async (res) => {
+        const data = await res.json();
+        if (!res.ok) {
+          throw new Error(data.error || "Failed to load repositories.");
+        }
+        if (!cancelled) {
+          setRepos(data.repos ?? []);
+        }
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          setReposError(
+            err instanceof Error ? err.message : "Failed to load repositories."
+          );
+        }
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setReposLoading(false);
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const resetAiOutputs = useCallback(() => {
     reviewAbortRef.current?.abort();
